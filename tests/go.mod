@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	webtyp.com/dom v0.13.35
 	webtyp.com/fmt v1.0.2
-	webtyp.com/html v0.0.30
+	webtyp.com/html v0.0.36
 	webtyp.com/svg v0.3.45
 )
 
