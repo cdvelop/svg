@@ -13,9 +13,9 @@ Two packages, two audiences — plus a third for untrusted files:
   browser bundle. This package never uses `//go:build` — it has nothing to
   hide from any target.
 - **`webtyp.com/svg/sprite`** — the icon **definition** (paths,
-  viewBox, `<symbol>` markup, JSON serialization). Only backend code should
-  import it: your own `svg.go` tagged `//go:build !wasm`, plus
-  `webtyp/ssr` (SSR extractor) and `assetmin`, which need it unconditionally.
+  viewBox, `<symbol>` markup, JSON serialization). Build-time code: only your
+  package's `buildassets/svg.go` and `sitec` import it; it imports
+  `webtyp.com/buildassets`, so `sitec` refuses a page or edge module that reaches it.
   **Sólo para iconos de confianza escritos por desarrolladores del repo.**
 - **`webtyp.com/svg/sanitize`** — limpia SVG de terceros (`//go:build !wasm`).
   Lista blanca + rechazos (`<script>`, `on*`, `<foreignObject>`). **Sólo para
@@ -25,7 +25,7 @@ Two packages, two audiences — plus a third for untrusted files:
 | Package | Build | Para qué |
 |---|---|---|
 | `webtyp.com/svg` | — | referencia `Icon` + `Render()` |
-| `webtyp.com/svg/sprite` | — (consumer taggeado `!wasm`) | iconos de confianza — `Define`/`Path`/`Sprite` |
+| `webtyp.com/svg/sprite` | código de construcción (importa `webtyp.com/buildassets`) | iconos de confianza — `Define`/`Path`/`Sprite` |
 | `webtyp.com/svg/sanitize` | `//go:build !wasm` | limpia SVG de terceros — `Clean` |
 
 Why split by package instead of a build tag inside this library: `webtyp/ssr`
@@ -51,31 +51,32 @@ package mycomponent
 
 import "webtyp.com/svg"
 
-const iconStar = svg.Icon("mycomponent-star") // just a string; nothing else ships to WASM
+const IconStar = svg.Icon("mycomponent-star") // just a string; nothing else ships
 ```
 
-### 2. Draw the icon in YOUR OWN `svg.go` — `//go:build !wasm`
+### 2. Draw the icon in YOUR OWN `buildassets/svg.go`
 
-This is the part that never reaches the WASM binary. **You** add the tag —
-this library does not and cannot add it for you.
+This is the part that never ships: it runs while `sitec` builds the site. No build tag.
 
 ```go
-//go:build !wasm
-package mycomponent
+package buildassets
 
-import "webtyp.com/svg/sprite"
+import (
+	"example.com/mycomponent"
+	"webtyp.com/svg/sprite"
+)
 
-func (c *MyComponent) IconSvg() *sprite.Sprite {
+func IconSvg() *sprite.Sprite {
 	return sprite.NewSprite(
-		sprite.Define(iconStar, "0 0 16 16",
+		sprite.Define(mycomponent.IconStar, "0 0 16 16",
 			sprite.Path("M8 1l2 5h5l-4 3 1.5 5L8 11l-4.5 3L5 9 1 6h5z"),
 		),
 	)
 }
 ```
 
-`iconStar` is the constant from step 1 — same package, different file, one
-identifier shared by definition and reference. A typo or rename breaks the
+`IconStar` is the constant from step 1, exported by the component's root so its
+`buildassets/` can read it — one identifier shared by definition and reference. A typo or rename breaks the
 build in both places at once.
 
 You never call `IconSvg()` yourself. The `webtyp` framework does it
@@ -93,7 +94,7 @@ entry point, not this library.
 ```go
 func (c *MyComponent) Render() *dom.Element {
 	return dom.Div().Child(
-		iconStar.Render(string(clsIcon)), // <svg aria-hidden focusable=false class=...><use href="#mycomponent-star"/></svg>
+		IconStar.Render(string(clsIcon)), // <svg aria-hidden focusable=false class=...><use href="#mycomponent-star"/></svg>
 	)
 }
 ```
@@ -201,27 +202,12 @@ Rule(Selector(".pd-nav-active svg"), Color(tokenColorPrimary))   // active → w
 The icon definition is **color-agnostic** (always `currentColor`); theming
 centralizes in CSS tokens at the use-site. No icon can be "non-themeable."
 
-## The one thing this library cannot enforce — read this
+## `svg/sprite` never ships
 
-`svg/sprite` is a plain Go package with no build tag of its own — it compiles
-fine for `GOOS=js GOARCH=wasm` too. Nothing stops you from importing it into a
-file reachable by the browser build by mistake; that mistake **compiles
-successfully** and silently ships path data + `encoding/json` into the WASM
-binary. There is no compiler error to catch it.
-
-This manual check is now automated during development via
-`svg/watch.LeakGuard`, registered in `webtyp/app`'s hot-reload (see
-`app/docs/PLAN_SVG_LEAK_GUARD.md`) — the manual `go list -deps` command
-remains documented as the CI/pre-publish fallback for environments without
-the watcher running.
-
-```bash
-GOOS=js GOARCH=wasm go list -deps ./... | grep webtyp/svg/sprite
-```
-
-Empty output = safe. Any output = some file without `//go:build !wasm` is
-importing `svg/sprite` — find it and tag it (or move the import into your
-tagged `svg.go`).
+`svg/sprite` is build-time code: `sprite/doc.go` imports `webtyp.com/buildassets`
+(BUILD_DESTINATIONS D34), so `sitec` refuses a page or edge module that reaches
+it and names the chain of imports. Call it only from a package's
+`buildassets/svg.go`; the page only carries `svg.Icon` ids.
 
 ## Internal
 

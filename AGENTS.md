@@ -37,31 +37,20 @@ de terceros.
 - **Reference (shared, any target):** `const iconX = svg.Icon("comp-x")` in
   untagged code, rendered with `iconX.Render(class)`. Only that string reaches
   the WASM binary.
-- **Definition (consumer's own `!wasm` file):**
-  `sprite.Define(iconX, "0 0 16 16", sprite.Path("..."))` inside the
-  consumer's `//go:build !wasm` `svg.go`, exposed via
-  `IconSvg() *sprite.Sprite`. `webtyp/ssr` extracts it; `assetmin` merges
+- **Definition (consumer's own `buildassets/svg.go`):**
+  `sprite.Define(pkg.IconX, "0 0 16 16", sprite.Path("..."))`, exposed via
+  the package function `IconSvg() *sprite.Sprite`. `sitec` extracts it; `assetmin` merges
   all sprites and injects them inline at the top of `<body>` — there is no
   `/assets/icons.svg` URL; `href="#id"` always resolves without a network request.
 
 `Icon.Render` is the ONLY public path to `<svg><use>`. Do not reintroduce
 `Svg()`/`Use()` builders here or anywhere else.
 
-## What this library CANNOT guarantee (know the limit)
+## `svg/sprite` is build-time code
 
-Because `svg/sprite` is a plain importable Go package (no build tag gate),
-NOTHING stops a consumer from importing it into a file reachable by a WASM
-build — that mistake compiles successfully and silently grows the binary. This
-library cannot prevent that by itself; it is a consumer-side responsibility.
-Every consumer AGENTS.md MUST record this mandatory pre-publish check:
-
-```bash
-GOOS=js GOARCH=wasm go list -deps ./... | grep webtyp/svg/sprite   # must be empty
-```
-
-When reviewing a consumer's `svg.go`, verify it carries `//go:build !wasm`
-before it imports `svg/sprite` — that is the consumer's job, not this
-library's, but it is the number one mistake this design is vulnerable to.
+`sprite/doc.go` imports `webtyp.com/buildassets`: `sitec` refuses a page or edge module that reaches it, naming the
+chain of imports (BUILD_DESTINATIONS D34). A consumer calls it only from its `buildassets/svg.go`; no file carries a
+build tag.
 
 ## Hard rules
 
