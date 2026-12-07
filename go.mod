@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	webtyp.com/buildassets v0.0.1
-	webtyp.com/dom v0.13.37
+	webtyp.com/dom v0.13.38
 	webtyp.com/fmt v1.0.3
 	webtyp.com/json v0.5.40
 	webtyp.com/model v0.2.31
