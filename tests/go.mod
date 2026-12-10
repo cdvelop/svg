@@ -3,10 +3,10 @@ module webtyp.com/svg/tests
 go 1.27.4
 
 require (
-	webtyp.com/dom v0.13.39
+	webtyp.com/dom v0.13.40
 	webtyp.com/fmt v1.0.3
 	webtyp.com/html v0.0.36
-	webtyp.com/svg v0.3.52
+	webtyp.com/svg v0.3.53
 )
 
 require (
