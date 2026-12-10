@@ -7,7 +7,7 @@ require (
 	webtyp.com/dom v0.13.40
 	webtyp.com/fmt v1.0.3
 	webtyp.com/json v0.5.40
-	webtyp.com/model v0.2.33
+	webtyp.com/model v0.2.34
 )
 
 require (
